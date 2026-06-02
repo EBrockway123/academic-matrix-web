@@ -1,612 +1,260 @@
-# Literature Graph Component
+# Literature Graph Component (v2.2)
 
 ## Overview
 
-A force-directed graph visualization showing paper relationships, method connections,
-dataset usage, and topic clustering. Uses D3.js (CDN) for force simulation layout,
-rendered on a Canvas element for performance.
+A force-directed graph rendered as **SVG via D3.js v7**. All rendering is done by D3
+(SVG elements), not Canvas. The graph supports:
 
-### Dependencies
+- **Zoom**: scroll wheel (0.25x–6x), drag background to pan
+- **Node drag**: reposition individual nodes
+- **Click-to-detail**: clicking a paper node opens the detail panel
+- **Lazy rendering**: graph only renders when its tab is first activated
+- **ResizeObserver**: auto-adjusts viewBox when container size changes
+- **Cluster legend**: shows what each color means
+- **Shape legend**: circle=paper, square=method, rectangle=dataset
+
+## Dependencies
 
 ```html
-<!-- D3.js for force simulation only (not for DOM manipulation) -->
+<!-- D3.js v7 from CDN -->
 <script src="https://d3js.org/d3.v7.min.js"></script>
 ```
 
-D3.js is used exclusively for the force-directed layout algorithm (`d3-force`).
-All rendering is done on Canvas. All DOM manipulation is vanilla JS.
+D3 is loaded as a global script before the ES module entry point.
 
 ## Data Structure
+
+Same as v2.1 schema:
 
 ```json
 {
   "graph": {
     "nodes": [
-      {"id":"P001","type":"paper","label":"<title>","group":"T1","size":10,"year":2024},
+      {"id":"P001","type":"paper","label":"<title>","group":"C1","size":10,"year":2025},
       {"id":"M_WavLM","type":"method","label":"WavLM","group":"methods","size":15},
       {"id":"D_ASVspoof","type":"dataset","label":"ASVspoof 2019","group":"datasets","size":12}
     ],
     "edges": [
       {"source":"P001","target":"M_WavLM","weight":1,"type":"uses_method"},
-      {"source":"P001","target":"D_ASVspoof","weight":1,"type":"uses_dataset"},
-      {"source":"P001","target":"P005","weight":0.5,"type":"similarity"}
+      {"source":"P001","target":"D_ASVspoof","weight":1,"type":"uses_dataset"}
     ],
     "clusters": [
-      {"id":"T1","label":"<topic 1>","color":"#E6397C"},
-      {"id":"T2","label":"<topic 2>","color":"#00F0FF"}
+      {"id":"C1","label":"SSL-based Detection","color":"#4f8fff"},
+      {"id":"C2","label":"Anti-spoofing Methods","color":"#a855f7"}
     ]
   }
 }
 ```
 
-## Node Types
+## Node Types & Shapes
 
-| Type | Shape | Size Formula | Color |
-|------|-------|-------------|-------|
-| `paper` | Circle | `6 + connections × 2` (min 6, max 20) | Cluster color |
-| `method` | Diamond | `8 + usage_count × 1.5` (min 8, max 22) | Style `--accent-secondary` |
-| `dataset` | Square | `8 + usage_count × 1.5` (min 8, max 22) | Style `--accent-primary-dim` |
-
-## Edge Types
-
-| Type | Style | Weight | Display |
-|------|-------|--------|---------|
-| `uses_method` | Solid line | 1 | Always |
-| `uses_dataset` | Solid line | 1 | Always |
-| `similarity` | Dashed line | Jaccard (0-1) | Only if weight > 0.2 |
-
-### Semantic Relation Types (v2.2+)
-
-Paper-to-paper edges can include a `relation` field for richer semantic information:
-
-| Relation | Meaning | Example |
-|----------|---------|---------|
-| `extends` | B extends/improves A's method | "We improve upon X by adding..." |
-| `competes` | A and B solve same problem differently | "Unlike X, we propose..." |
-| `uses` | B uses A's method as component | "We adopt X's architecture for..." |
-| `related` | General topical similarity | Default for Jaccard similarity edges |
-
-```json
-{
-  "source": "P001",
-  "target": "P005",
-  "weight": 0.6,
-  "type": "similarity",
-  "relation": "extends"
-}
-```
-
-**Extraction:** The `relation` field is extracted by reader-engine from paper text:
-- "We improve upon [A]..." → `extends`
-- "Unlike [A], we propose..." → `competes`
-- "We adopt [A]'s method..." → `uses`
-- Default: `related` (or omit field)
+| Type | Shape | Color Source |
+|------|-------|-------------|
+| `paper` | Circle | `clusters[].color` (by `group`) |
+| `method` | Small square (rotated) | `#a855f7` (purple) |
+| `dataset` | Small square | `#34d399` (green) |
 
 ## HTML Structure
 
 ```html
-<section class="graph-section">
-  <div class="graph-controls">
-    <div class="cluster-filters">
-      <!-- Checkbox per cluster -->
-      <label class="cluster-filter">
-        <input type="checkbox" checked data-cluster="T1">
-        <span class="cluster-dot" style="background: #E6397C"></span>
-        <span>语音伪造检测</span>
-      </label>
-      <!-- ... more clusters ... -->
-    </div>
-    <div class="graph-legend">
-      <span class="legend-item"><span class="legend-circle"></span> 论文</span>
-      <span class="legend-item"><span class="legend-diamond"></span> 方法</span>
-      <span class="legend-item"><span class="legend-square"></span> 数据集</span>
-    </div>
+<div class="section">
+  <div class="section-hd">
+    <h2 class="section-title">文献图谱</h2>
   </div>
-  <div class="graph-canvas-container">
-    <canvas id="literature-graph" role="img" aria-label="文献关系图谱"></canvas>
+  <div class="graph-legend" id="graphLegend"></div>
+  <div class="graph-wrap">
+    <svg id="graphSvg" width="100%" height="100%"></svg>
   </div>
-</section>
+  <p class="graph-zoom-hint">🖱 滚轮缩放 · 拖拽背景平移 · 拖拽节点调整位置 · 点击论文查看详情</p>
+</div>
+```
+
+## Graph Legend
+
+The legend is populated dynamically with two sections:
+
+1. **Cluster colors** (from `graph.clusters[]`): shows paper grouping colors and labels
+2. **Shape legend**: circle=论文, square=方法, square=数据集
+
+```javascript
+// In graph-view.js doRender():
+const legendEl = document.getElementById('graphLegend');
+let html = '<span style="...">论文分类:</span>';
+for (const c of clusters) {
+  html += `<span class="graph-legend-item">
+    <span class="graph-legend-dot" style="background:${c.color}"></span>${c.label}
+  </span>`;
+}
+html += '<span>|</span>';
+html += [
+  { color: 'var(--accent)', label: '论文' },
+  { color: '#a855f7', label: '方法' },
+  { color: '#34d399', label: '数据集' }
+].map(d => `<span class="graph-legend-item">
+  <span class="graph-legend-dot" style="background:${d.color}"></span>${d.label}
+</span>`).join('');
+```
+
+## Lazy Rendering Strategy
+
+The graph panel starts `display: none` (matrix is the default tab). Rendering in zero-size space produces broken layouts. The solution:
+
+```javascript
+// graph-view.js
+let simulation = null;
+let graphData = null;
+let hasRendered = false;
+
+export function activateGraph(data) {
+  graphData = data || graphData;
+  if (!graphData?.graph) return;
+
+  const panel = document.getElementById('panel-graph');
+  if (!panel.classList.contains('is-active')) return;
+
+  // Double rAF: wait for browser to compute layout after display:block
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (!hasRendered) {
+        doRender();
+        hasRendered = true;
+        setupResizeObserver();
+      } else {
+        simulation?.alpha(0.3).restart();  // reheat on subsequent visits
+      }
+    });
+  });
+}
+
+function getSize() {
+  const wrap = document.querySelector('.graph-wrap');
+  const r = wrap.getBoundingClientRect();
+  return {
+    w: Math.round(Math.max(r.width || wrap.clientWidth || 960, 300)),
+    h: Math.round(Math.max(r.height || wrap.clientHeight || 600, 250))
+  };
+}
+```
+
+**In interactions.js**, `switchTab('graph')` calls `requestAnimationFrame(() => activateGraph(data))`.
+
+**In main.js**, NO graph rendering is called at boot — it's entirely lazy.
+
+## D3 Force Simulation
+
+```javascript
+simulation = d3.forceSimulation(nodes)
+  .force('link', d3.forceLink(edges).id(d => d.id).distance(55))
+  .force('charge', d3.forceManyBody().strength(-180))
+  .force('center', d3.forceCenter(w / 2, h / 2))
+  .force('collision', d3.forceCollide().radius(20))
+  .force('x', d3.forceX(w / 2).strength(0.015))
+  .force('y', d3.forceY(h / 2).strength(0.015))
+  .alphaDecay(0.02);  // slower decay → more spread
+```
+
+Forces are tuned for ~30 papers + methods + datasets (~55 nodes total):
+- Stronger charge (-180) for good spread
+- Weak x/y gravitational pull keeps nodes from drifting
+- Slow alpha decay gives the simulation time to converge properly
+
+## D3 Zoom
+
+```javascript
+const zoom = d3.zoom()
+  .scaleExtent([0.25, 6])
+  .on('zoom', (ev) => root.attr('transform', ev.transform));
+
+svg.call(zoom);
+svg.on('dblclick.zoom', null);  // disable double-click zoom
+```
+
+All elements (edges + nodes) are in a single `<g>` root group that receives the zoom transform.
+
+## Node Drag
+
+```javascript
+nodeGroup.call(d3.drag()
+  .on('start', (e, d) => {
+    if (!e.active) simulation.alphaTarget(0.2).restart();
+    d.fx = d.x; d.fy = d.y;
+  })
+  .on('drag', (e, d) => { d.fx = e.x; d.fy = e.y; })
+  .on('end', (e, d) => {
+    if (!e.active) simulation.alphaTarget(0);
+    d.fx = null; d.fy = null;
+  })
+);
+```
+
+## Click → Detail Panel
+
+Graph nodes dispatch a CustomEvent to avoid circular imports:
+
+```javascript
+nodeGroup.on('click', (e, d) => {
+  if (d.type === 'paper') {
+    const paper = graphData.papers.find(p => p.id === d.id);
+    if (paper) {
+      document.dispatchEvent(new CustomEvent('open-detail', { detail: paper }));
+    }
+  }
+});
+```
+
+In `interactions.js`:
+```javascript
+document.addEventListener('open-detail', (e) => openDetailPanel(e.detail));
+```
+
+## ResizeObserver
+
+```javascript
+resizeObserver = new ResizeObserver(() => {
+  if (!simulation) return;
+  const panel = document.getElementById('panel-graph');
+  if (!panel?.classList.contains('is-active')) return;
+  const { w, h } = getSize();
+  d3.select('#graphSvg').attr('viewBox', `0 0 ${w} ${h}`);
+  simulation.force('center', d3.forceCenter(w / 2, h / 2));
+  simulation.alpha(0.2).restart();
+});
+resizeObserver.observe(document.querySelector('.graph-wrap'));
 ```
 
 ## CSS
 
 ```css
-.graph-section {
-  margin-bottom: var(--space-8);
+.graph-wrap {
+  width: 100%; aspect-ratio: 16 / 9; min-height: 420px;
+  background: radial-gradient(ellipse at center, rgba(79,143,255,0.03), transparent 70%), var(--bg-card);
+  border: 1px solid var(--border-default); border-radius: var(--radius-md);
+  overflow: hidden; cursor: grab;
 }
-
-.graph-controls {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-4);
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.cluster-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.cluster-filter {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.cluster-filter input[type="checkbox"] {
-  accent-color: var(--accent-primary);
-}
-
-.cluster-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-}
+.graph-wrap:active { cursor: grabbing; }
+.graph-wrap svg { display: block; width: 100%; height: 100%; }
 
 .graph-legend {
-  display: flex;
-  gap: var(--space-4);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);
+  margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-surface); border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
 }
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--text-muted);
+.graph-legend-item {
+  display: flex; align-items: center; gap: 4px;
+  font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-secondary);
 }
+.graph-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 
-.legend-circle {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1px solid var(--text-muted);
+.graph-zoom-hint {
+  text-align: center; margin-top: var(--sp-2);
+  font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted);
 }
-
-.legend-diamond {
-  width: 10px;
-  height: 10px;
-  transform: rotate(45deg);
-  border: 1px solid var(--text-muted);
-}
-
-.legend-square {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--text-muted);
-}
-
-.graph-canvas-container {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: var(--glass-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--glass-shadow);
-  position: relative;
-  overflow: hidden;
-}
-
-@media (max-width: 767px) {
-  .graph-canvas-container {
-    aspect-ratio: 4 / 3;
-  }
-}
-
-#literature-graph {
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-}
-
-#literature-graph:active {
-  cursor: grabbing;
-}
-
-.graph-tooltip {
-  position: fixed;
-  background: var(--glass-bg-elevated);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: var(--glass-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--text-primary);
-  max-width: 280px;
-  pointer-events: none;
-  z-index: 100;
-  box-shadow: var(--glass-shadow);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.graph-tooltip.visible {
-  opacity: 1;
-}
-```
-
-## Force-Directed Layout (D3.js)
-
-Use D3.js `d3-force` for the force simulation. This provides optimized Barnes-Hut
-quadtree automatically — no need for manual O(n²) or Barnes-Hut implementation.
-
-### D3.js Force Simulation
-
-```javascript
-function initGraph(graphData, canvas) {
-  const nodes = graphData.nodes.map(n => ({ ...n }));
-  const links = graphData.edges.map(e => ({ ...e }));
-
-  const simulation = d3.forceSimulation(nodes)
-    .force('charge', d3.forceManyBody().strength(-300))  // repulsion
-    .force('link', d3.forceLink(links).id(d => d.id).distance(100))  // attraction
-    .force('center', d3.forceCenter(canvas.width / 2, canvas.height / 2))  // gravity
-    .force('cluster', forceCluster(graphData.clusters))  // cluster cohesion
-    .alphaDecay(0.02)  // convergence speed
-    .velocityDecay(0.4);  // damping
-
-  // Run to convergence
-  simulation.tick(300);
-  simulation.stop();
-
-  return { nodes, links, simulation };
-}
-
-// Custom cluster force
-function forceCluster(clusters) {
-  let nodes;
-  const strength = 0.005;
-
-  function force(alpha) {
-    const centroids = {};
-    for (const cluster of clusters) {
-      const members = nodes.filter(n => n.group === cluster.id);
-      if (members.length > 0) {
-        centroids[cluster.id] = {
-          x: members.reduce((s, n) => s + n.x, 0) / members.length,
-          y: members.reduce((s, n) => s + n.y, 0) / members.length
-        };
-      }
-    }
-    for (const node of nodes) {
-      const centroid = centroids[node.group];
-      if (centroid) {
-        node.vx += (centroid.x - node.x) * strength * alpha;
-        node.vy += (centroid.y - node.y) * strength * alpha;
-      }
-    }
-  }
-
-  force.initialize = function(_nodes) { nodes = _nodes; };
-  return force;
-}
-```
-
-### Initialization (Legacy — for reference only)
-
-```javascript
-function initGraph(graphData, canvas) {
-  const nodes = graphData.nodes.map((n, i) => ({
-    ...n,
-    x: canvas.width / 2 + Math.cos(2 * Math.PI * i / graphData.nodes.length) * 200,
-    y: canvas.height / 2 + Math.sin(2 * Math.PI * i / graphData.nodes.length) * 200,
-    vx: 0,
-    vy: 0
-  }));
-
-  const edges = graphData.edges.map(e => ({
-    ...e,
-    sourceNode: nodes.find(n => n.id === e.source),
-    targetNode: nodes.find(n => n.id === e.target)
-  }));
-
-  return { nodes, edges };
-}
-```
-
-### Forces (per tick)
-
-```javascript
-const K_REPULSION = 5000;   // Repulsion constant
-const K_ATTRACTION = 0.01;  // Attraction constant
-const K_GRAVITY = 0.02;     // Center gravity
-const K_CLUSTER = 0.005;    // Cluster cohesion
-const DAMPING = 0.9;        // Velocity damping
-const MIN_DIST = 30;        // Minimum distance (avoid singularity)
-
-function applyForces(nodes, edges, clusters, canvasW, canvasH) {
-  const cx = canvasW / 2, cy = canvasH / 2;
-
-  // 1. Repulsion (all pairs)
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
-      const dx = nodes[i].x - nodes[j].x;
-      const dy = nodes[i].y - nodes[j].y;
-      const dist = Math.max(Math.sqrt(dx * dx + dy * dy), MIN_DIST);
-      const force = K_REPULSION / (dist * dist);
-      const fx = (dx / dist) * force;
-      const fy = (dy / dist) * force;
-      nodes[i].vx += fx; nodes[i].vy += fy;
-      nodes[j].vx -= fx; nodes[j].vy -= fy;
-    }
-  }
-
-  // 2. Attraction (connected pairs)
-  for (const edge of edges) {
-    const s = edge.sourceNode, t = edge.targetNode;
-    const dx = t.x - s.x, dy = t.y - s.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    const restLen = 100 / Math.max(edge.weight, 0.1);
-    const force = K_ATTRACTION * (dist - restLen);
-    const fx = (dx / dist) * force;
-    const fy = (dy / dist) * force;
-    s.vx += fx; s.vy += fy;
-    t.vx -= fx; t.vy -= fy;
-  }
-
-  // 3. Center gravity
-  for (const node of nodes) {
-    node.vx += (cx - node.x) * K_GRAVITY;
-    node.vy += (cy - node.y) * K_GRAVITY;
-  }
-
-  // 4. Cluster cohesion
-  const clusterCentroids = {};
-  for (const cluster of clusters) {
-    const members = nodes.filter(n => n.group === cluster.id);
-    if (members.length > 0) {
-      clusterCentroids[cluster.id] = {
-        x: members.reduce((s, n) => s + n.x, 0) / members.length,
-        y: members.reduce((s, n) => s + n.y, 0) / members.length
-      };
-    }
-  }
-  for (const node of nodes) {
-    const centroid = clusterCentroids[node.group];
-    if (centroid) {
-      node.vx += (centroid.x - node.x) * K_CLUSTER;
-      node.vy += (centroid.y - node.y) * K_CLUSTER;
-    }
-  }
-
-  // 5. Integrate + Damping
-  for (const node of nodes) {
-    if (node.fx !== undefined) { node.x = node.fx; node.vx = 0; }
-    else { node.vx *= DAMPING; node.x += node.vx; }
-    if (node.fy !== undefined) { node.y = node.fy; node.vy = 0; }
-    else { node.vy *= DAMPING; node.y += node.vy; }
-    // Keep within bounds
-    node.x = Math.max(20, Math.min(canvasW - 20, node.x));
-    node.y = Math.max(20, Math.min(canvasH - 20, node.y));
-  }
-}
-```
-
-### Convergence
-
-Run for 200-300 ticks or until total kinetic energy < threshold:
-
-```javascript
-function kineticEnergy(nodes) {
-  return nodes.reduce((sum, n) => sum + n.vx * n.vx + n.vy * n.vy, 0);
-}
-
-// In animation loop:
-for (let tick = 0; tick < 300; tick++) {
-  applyForces(nodes, edges, clusters, canvasW, canvasH);
-  if (kineticEnergy(nodes) < 0.5) break;
-}
-```
-
-## Rendering
-
-```javascript
-function drawGraph(ctx, nodes, edges, clusters, transform) {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.save();
-  ctx.translate(transform.x, transform.y);
-  ctx.scale(transform.scale, transform.scale);
-
-  // Draw edges
-  for (const edge of edges) {
-    const s = edge.sourceNode, t = edge.targetNode;
-    if (!s.visible || !t.visible) continue;
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.lineTo(t.x, t.y);
-    // Use CSS variables for edge colors (theme-aware)
-    const edgeDefault = style.getPropertyValue('--text-muted').trim() || 'rgba(255,255,255,0.15)';
-    ctx.strokeStyle = edge.type === 'similarity'
-      ? `rgba(255,255,255,${0.1 + edge.weight * 0.3})`
-      : edgeDefault;
-    ctx.lineWidth = edge.type === 'similarity' ? 1 : 1.5;
-    if (edge.type === 'similarity') ctx.setLineDash([4, 4]);
-    else ctx.setLineDash([]);
-    ctx.stroke();
-  }
-
-  // Draw nodes
-  for (const node of nodes) {
-    if (!node.visible) continue;
-    const r = node.size / 2;
-    ctx.beginPath();
-
-    if (node.type === 'paper') {
-      ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
-    } else if (node.type === 'method') {
-      // Diamond
-      ctx.moveTo(node.x, node.y - r);
-      ctx.lineTo(node.x + r, node.y);
-      ctx.lineTo(node.x, node.y + r);
-      ctx.lineTo(node.x - r, node.y);
-      ctx.closePath();
-    } else {
-      // Square
-      ctx.rect(node.x - r, node.y - r, r * 2, r * 2);
-    }
-
-    // Read colors from CSS variables for theme-aware rendering
-    const style = getComputedStyle(document.documentElement);
-    const cluster = clusters.find(c => c.id === node.group);
-    ctx.fillStyle = cluster ? cluster.color : style.getPropertyValue('--text-muted').trim();
-    ctx.fill();
-    ctx.strokeStyle = style.getPropertyValue('--glass-border').trim() || 'rgba(255,255,255,0.3)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
-
-  // Draw labels (only for large nodes)
-  // Read font from CSS variable for consistency
-  const labelFont = style.getPropertyValue('--font-body').trim() || 'Inter, sans-serif';
-  ctx.font = `10px ${labelFont}`;
-  ctx.textAlign = 'center';
-  const renderedLabels = [];
-  for (const node of nodes) {
-    if (!node.visible || node.size < 10) continue;
-    const label = node.label.length > 20 ? node.label.slice(0, 18) + '...' : node.label;
-    const tx = node.x, ty = node.y + node.size / 2 + 12;
-    // Collision check
-    const bbox = { x: tx - 40, y: ty - 6, w: 80, h: 12 };
-    if (renderedLabels.some(r => rectsOverlap(bbox, r))) continue;
-    renderedLabels.push(bbox);
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillText(label, tx, ty);
-  }
-
-  ctx.restore();
-}
-```
-
-## Interactions
-
-### Hover
-
-```javascript
-canvas.addEventListener('mousemove', (e) => {
-  const { x, y } = screenToGraph(e.clientX, e.clientY, transform);
-  const hovered = nodes.find(n => {
-    const dx = n.x - x, dy = n.y - y;
-    return Math.sqrt(dx * dx + dy * dy) < n.size / 2 + 3;
-  });
-
-  if (hovered) {
-    canvas.style.cursor = 'pointer';
-    showTooltip(e.clientX, e.clientY, hovered);
-    highlightNode(hovered);
-  } else {
-    canvas.style.cursor = 'grab';
-    hideTooltip();
-    clearHighlight();
-  }
-});
-```
-
-### Click → Detail
-
-```javascript
-canvas.addEventListener('click', (e) => {
-  const { x, y } = screenToGraph(e.clientX, e.clientY, transform);
-  const clicked = nodes.find(n => {
-    const dx = n.x - x, dy = n.y - y;
-    return Math.sqrt(dx * dx + dy * dy) < n.size / 2 + 3;
-  });
-
-  if (clicked) {
-    openDetailPanel(clicked);
-  }
-});
-```
-
-### Drag
-
-```javascript
-let dragging = null;
-
-canvas.addEventListener('mousedown', (e) => {
-  const { x, y } = screenToGraph(e.clientX, e.clientY, transform);
-  dragging = nodes.find(n => {
-    const dx = n.x - x, dy = n.y - y;
-    return Math.sqrt(dx * dx + dy * dy) < n.size / 2 + 5;
-  });
-  if (dragging) {
-    dragging.fx = dragging.x;
-    dragging.fy = dragging.y;
-  }
-});
-
-canvas.addEventListener('mousemove', (e) => {
-  if (dragging) {
-    const { x, y } = screenToGraph(e.clientX, e.clientY, transform);
-    dragging.fx = x;
-    dragging.fy = y;
-  }
-});
-
-canvas.addEventListener('mouseup', () => {
-  if (dragging) {
-    delete dragging.fx;
-    delete dragging.fy;
-    dragging = null;
-  }
-});
-```
-
-### Zoom / Pan
-
-```javascript
-let transform = { x: 0, y: 0, scale: 1 };
-
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const delta = e.deltaY > 0 ? 0.9 : 1.1;
-  transform.scale = Math.max(0.3, Math.min(3, transform.scale * delta));
-});
-
-// Middle-click drag for pan
-let panning = false, panStart = { x: 0, y: 0 };
-canvas.addEventListener('mousedown', (e) => {
-  if (e.button === 1) { panning = true; panStart = { x: e.clientX, y: e.clientY }; }
-});
-canvas.addEventListener('mousemove', (e) => {
-  if (panning) {
-    transform.x += e.clientX - panStart.x;
-    transform.y += e.clientY - panStart.y;
-    panStart = { x: e.clientX, y: e.clientY };
-  }
-});
-canvas.addEventListener('mouseup', (e) => { if (e.button === 1) panning = false; });
-```
-
-## Cluster Filter
-
-```javascript
-document.querySelectorAll('.cluster-filter input').forEach(cb => {
-  cb.addEventListener('change', () => {
-    const visibleClusters = new Set(
-      Array.from(document.querySelectorAll('.cluster-filter input:checked'))
-        .map(el => el.dataset.cluster)
-    );
-    nodes.forEach(n => {
-      n.visible = visibleClusters.has(n.group);
-    });
-  });
-});
 ```
 
 ## Reduced Motion
 
 When `prefers-reduced-motion: reduce`:
-- Skip animation loop
-- Run layout to convergence synchronously
-- Render once (static)
-- No drag/zoom transitions
+- The simulation runs to convergence synchronously (`.tick(300).stop()`)
+- No ongoing animation
+- Particle canvas is hidden

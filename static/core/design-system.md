@@ -1,263 +1,152 @@
-# Design System — Base
+# Design System — Base Tokens
 
-## Style Override Mechanism
+## Architecture
 
-This file defines the **base design tokens** shared by all style themes.
-Each style theme in `static/fragments/styles/` overrides the color-related
-CSS custom properties via `[data-style="..."]` selectors.
+CSS is split into 4 layers, each a separate file:
 
-**How it works:**
-1. The HTML output includes `data-style="sweet-dark"` (or other ID) on `<html>`
-2. Base CSS variables are set in `:root` (this file)
-3. Style-specific CSS overrides are injected after the base, scoped to `[data-style="..."]`
-4. Non-color tokens (spacing, typography, radius) are never overridden
+| Layer | File | Responsibility |
+|-------|------|----------------|
+| 1. Tokens | `css/design-tokens.css` | CSS custom properties: colors, spacing, typography, radii, shadows |
+| 2. Base | `css/base.css` | Reset, typography defaults, focus rings, selection, scrollbar |
+| 3. Layout | `css/layout.css` | Page structure: header, nav, sections, footer, responsive breakpoints |
+| 4. Components | `css/components.css` | Matrix, cards, tags, graph, detail panel, pagination, tooltips |
 
----
+## Design Token Reference
 
-## Color Tokens (overridden by styles)
+### Colors
 
-These are the **default values** (neon-blue theme). Each style file overrides them.
+```css
+:root {
+  /* Background layers */
+  --bg-root: #0b0f19;        /* Page background */
+  --bg-surface: #131a2b;     /* Elevated surfaces, inputs */
+  --bg-card: #182032;         /* Card backgrounds */
+  --bg-hover: #1e2a40;        /* Hover states */
+  --bg-elevated: #1c2840;     /* Tooltips, dropdowns */
 
-| Token | Default | Usage |
-|-------|---------|-------|
-| `--bg-deep` | `#0a0e17` | Page background |
-| `--bg-card` | `#111827` | Card background |
-| `--bg-surface` | `#1a1f2e` | Elevated surface |
-| `--bg-hover` | `#232a3b` | Hover state |
-| `--accent-primary` | `#00f0ff` | Primary accent (buttons, links, active) |
-| `--accent-secondary` | `#9d00ff` | Secondary accent (badges, highlights) |
-| `--accent-primary-dim` | `#0ea5e9` | Subtle primary (borders, muted) |
-| `--accent-secondary-dim` | `#7c3aed` | Subtle secondary |
-| `--text-primary` | `#e2e8f0` | Main text |
-| `--text-secondary` | `#94a3b8` | Subtitles, metadata |
-| `--text-muted` | `#64748b` | Timestamps, disabled |
-| `--text-accent` | `#00f0ff` | Links, interactive text |
-| `--success` | `#22c55e` | Positive indicators |
-| `--warning` | `#f59e0b` | Attention badges |
-| `--error` | `#ef4444` | Errors, low values |
-| `--glass-bg` | `rgba(17,24,39,0.45)` | Glass card background |
-| `--glass-bg-elevated` | `rgba(26,31,46,0.6)` | Elevated glass |
-| `--glass-blur` | `blur(20px) saturate(1.2)` | Glass blur |
-| `--glass-border` | `1px solid rgba(0,240,255,0.12)` | Glass border |
-| `--glass-shadow` | *(see below)* | Glass shadow |
-| `--glass-highlight` | *(see below)* | Top highlight gradient |
-| `--glow-primary` | `0 0 20px rgba(0,240,255,0.3)` | Primary glow |
-| `--glow-secondary` | `0 0 20px rgba(157,0,255,0.3)` | Secondary glow |
-| `--heatmap-stops` | *(5 colors)* | Matrix heatmap gradient |
-| `--graph-cluster` | *(color array)* | Graph cluster colors |
+  /* Accent (blue) */
+  --accent: #4f8fff;          /* Primary accent: active states, matrix "use" cells */
+  --accent-soft: #3b6fd4;     /* Muted accent: matrix "mention" cells, borders */
+  --accent-glow: rgba(79, 143, 255, 0.15);
+  --accent-text: #7aafff;     /* Links, accent-colored text */
 
----
+  /* Semantic */
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
 
-## Non-Color Tokens (shared by all styles)
+  /* Text */
+  --text-primary: #e8edf5;    /* Headings, body */
+  --text-secondary: #9aa4b8;  /* Subtitles, metadata */
+  --text-muted: #5c6880;      /* Timestamps, disabled, captions */
+  --text-inverse: #0b0f19;    /* Text on accent background */
+
+  /* Borders */
+  --border-default: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.10);
+  --border-accent: rgba(79, 143, 255, 0.25);
+}
+```
 
 ### Typography
 
 ```css
---font-heading: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
---font-body: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
---font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+--font-heading: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+--font-body: 'Inter', 'Noto Sans SC', -apple-system, system-ui, sans-serif;
+--font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 ```
 
-### Font Scale (14px base, 1.25 modular)
-
-| Token | Size | Weight | Usage |
-|-------|------|--------|-------|
-| `text-xs` | 12px | 400 | Captions, badges, metadata |
-| `text-sm` | 14px | 400 | Body default, table cells |
-| `text-base` | 16px | 400 | Paragraphs, card body |
-| `text-lg` | 20px | 600 | Card titles, section subtitles |
-| `text-xl` | 25px | 700 | Section headings |
-| `text-2xl` | 31px | 700 | Page title |
-| `text-3xl` | 39px | 800 | Hero headline |
-
-### Line Heights
-
-- Headings: `1.2`
-- Body: `1.6`
-- Code blocks: `1.5`
-
-### Spacing System (4px base)
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `space-1` | 4px | Tight gaps |
-| `space-2` | 8px | Small gaps |
-| `space-3` | 12px | List gaps |
-| `space-4` | 16px | Grid gaps |
-| `space-6` | 24px | Card padding |
-| `space-8` | 32px | Section gaps |
-| `space-12` | 48px | Major dividers |
-| `space-16` | 64px | Hero padding |
-| `space-24` | 96px | Page margins |
-
-### Border and Radius
+### Spacing (4px base)
 
 ```css
---radius-sm: 4px;
---radius-md: 8px;
---radius-lg: 12px;
---radius-full: 9999px;
+--sp-1: 4px;   --sp-2: 8px;   --sp-3: 12px;  --sp-4: 16px;
+--sp-5: 24px;  --sp-6: 32px;  --sp-8: 48px;  --sp-10: 64px;  --sp-12: 80px;
 ```
 
----
-
-## Glassmorphism Base Classes
-
-Styles control whether glassmorphism is active via the `--glass-bg` token.
-Dark styles use semi-transparent backgrounds + blur. Light styles use solid
-backgrounds with subtle shadows instead.
+### Radii & Shadows
 
 ```css
-.glass {
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: var(--glass-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--glass-shadow);
-  position: relative;
-  overflow: hidden;
-}
+--radius-sm: 6px;   --radius-md: 10px;   --radius-lg: 16px;
 
-.glass::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 20px; right: 20px;
-  height: 1px;
-  background: var(--glass-highlight);
-  pointer-events: none;
-}
+--shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+--shadow-elevated: 0 4px 16px rgba(0, 0, 0, 0.4), 0 1px 4px rgba(0, 0, 0, 0.2);
+--shadow-glow: 0 0 24px var(--accent-glow);
+```
 
-.glass:hover {
-  border-color: var(--accent-primary-dim);
-  box-shadow: var(--glass-shadow), var(--glow-primary);
+### Motion
+
+```css
+--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+--dur-fast: 150ms;
+--dur-normal: 250ms;
+--dur-slow: 400ms;
+```
+
+### Layout
+
+```css
+--max-width: 1040px;
+```
+
+## Style Variants (Themes)
+
+Style variants override only the **color tokens** (background, accent, text families). All spacing, typography, radii, and layout tokens are shared.
+
+Each variant is a separate CSS file that is loaded AFTER `design-tokens.css` and overrides the `:root` variables:
+
+```css
+/* Example: css/theme-neon-blue.css */
+:root {
+  --bg-root: #0a0e17;
+  --bg-surface: #1a1f2e;
+  --bg-card: #111827;
+  --accent: #00f0ff;
+  --accent-soft: #0ea5e9;
+  --accent-text: #00f0ff;
+  /* ... etc */
 }
 ```
 
----
+To apply a theme, add a `<link>` after design-tokens.css in index.html.
+
+### Available Themes
+
+| ID | Accent | Background | Vibe |
+|----|--------|-----------|------|
+| `neon-blue` | #4f8fff / #00f0ff | #0b0f19 deep dark | Clean blue (default) |
+| `sweet-dark` | #E6397C | #1A1A1D | Charcoal + pink |
+| `neon-purple` | #7B2CBF | #0d0d1a | Imperial purple |
+| `lime-pink` | #ACFE6C | #0a0f0a | Lime green |
+| `deep-sea` | #122E8A | #0a0e14 | Deep navy |
+| `tea-red` | #E72D48 | #fafafa (light) | Camellia red |
+| `clear-blue` | #91CFD5 | #0a1620 | Teal |
+| `sakura-green` | #FFB7C5 | #0a1a0a | Pink + dark green |
+
+See `static/fragments/styles/` for individual theme token files.
 
 ## Heatmap Color Scale
 
-Matrix data uses 3-level encoding to distinguish mention from use:
+Matrix cells use 3-level encoding:
 
-| Value | Meaning | Color | CSS Variable |
-|-------|---------|-------|-------------|
-| 0 | No relation | Background | `var(--bg-surface)` |
-| 1 | Mention/Compare | Dim accent | `var(--accent-primary-dim)` |
-| 2 | Use/Propose | Full accent | `var(--accent-primary)` |
+| Value | Meaning | Color |
+|-------|---------|-------|
+| 0 | No relation | `var(--bg-surface)` |
+| 1 | Mention/Compare | `var(--accent-soft)` |
+| 2 | Use/Propose | `var(--accent)` |
 
 ```javascript
-function getCellColor(value) {
-  switch (value) {
-    case 0: return 'var(--bg-surface)';
-    case 1: return 'var(--accent-primary-dim)';
-    case 2: return 'var(--accent-primary)';
-    default: return 'var(--bg-surface)';
-  }
+function cellColor(value) {
+  if (value === 2) return 'var(--accent)';
+  if (value === 1) return 'var(--accent-soft)';
+  return 'var(--bg-surface)';
 }
 ```
 
-Each style theme's `--accent-primary`, `--accent-primary-dim`, and `--bg-surface`
-variables automatically provide the correct colors for that theme.
+## Particles
 
-### Continuous Data Support (Future)
+A `<canvas id="particle-canvas">` positioned fixed behind all content provides subtle animated particles with connection lines. Disabled when `prefers-reduced-motion: reduce`.
 
-For future use with continuous correlation data (0.0 – 1.0), each style defines
-5 heatmap stops. The default (neon-blue):
+## glass-morphism (Removed in v2.2)
 
-| Value | Color | Hex |
-|-------|-------|-----|
-| 0.0 | Deep dark | `#111827` |
-| 0.25 | Dim blue | `#0c4a6e` |
-| 0.5 | Mid blue | `#0369a1` |
-| 0.75 | Bright blue | `#0ea5e9` |
-| 1.0 | Neon cyan | `#00f0ff` |
-
-To enable continuous mode, use JavaScript HSL interpolation between stops.
-
----
-
-## Particle System
-
-Dark styles include a canvas particle background. Light styles disable it.
-
-```css
-/* Disabled when style sets --particles: off */
-@media (prefers-reduced-motion: reduce) {
-  #particle-canvas { display: none; }
-}
-```
-
-The particle system is defined in `animation-spec.md`. Each style fragment
-specifies whether particles are enabled via a `--particles` flag.
-
----
-
-## CSS Custom Properties Summary
-
-```css
-:root {
-  /* Backgrounds */
-  --bg-deep: #0a0e17;
-  --bg-card: #111827;
-  --bg-surface: #1a1f2e;
-  --bg-hover: #232a3b;
-
-  /* Accents */
-  --accent-primary: #00f0ff;
-  --accent-secondary: #9d00ff;
-  --accent-primary-dim: #0ea5e9;
-  --accent-secondary-dim: #7c3aed;
-
-  /* Semantic */
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --error: #ef4444;
-
-  /* Text */
-  --text-primary: #e2e8f0;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-accent: #00f0ff;
-
-  /* Typography */
-  --font-heading: 'JetBrains Mono', 'Fira Code', monospace;
-  --font-body: 'Inter', 'Noto Sans SC', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-
-  /* Spacing */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
-  --space-16: 64px;
-  --space-24: 96px;
-
-  /* Border */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-
-  /* Glassmorphism */
-  --glass-bg: rgba(17, 24, 39, 0.45);
-  --glass-bg-elevated: rgba(26, 31, 46, 0.6);
-  --glass-blur: blur(20px) saturate(1.2);
-  --glass-border: 1px solid rgba(0, 240, 255, 0.12);
-  --glass-shadow: inset 0 1px 0 0 rgba(255,255,255,0.05),
-                   inset 1px 0 0 0 rgba(255,255,255,0.03),
-                   0 4px 24px rgba(0,0,0,0.4);
-  --glass-highlight: linear-gradient(90deg,
-                       transparent, rgba(0,240,255,0.3),
-                       rgba(157,0,255,0.2), transparent);
-
-  /* Glows */
-  --glow-primary: 0 0 20px rgba(0, 240, 255, 0.3);
-  --glow-secondary: 0 0 20px rgba(157, 0, 255, 0.3);
-
-  /* Particles */
-  --particles: on;
-}
-```
+Previous versions used `backdrop-filter: blur()` extensively. v2.2 removes glassmorphism in favor of solid dark backgrounds with clean borders — simpler, faster, and more consistent across browsers.

@@ -3,11 +3,11 @@ name: academic-matrix-web
 description: >-
   Full-stack academic workflow skill. Given a research topic, searches literature,
   downloads PDFs, reads and extracts data, generates structured summaries, builds
-  correlation matrices, and renders an interactive webpage with multiple style
-  themes, pagination, and a force-directed literature graph. Supports 8 color
-  themes, 3 output modes, and 5 workflow modes. All operations are self-contained —
-  no external skill dependencies.
-version: 2.1.0
+  correlation matrices, and renders an interactive webpage with modular CSS/JS
+  architecture, ES modules, D3 SVG graph with zoom/pan, pagination, and multiple
+  style themes. Supports 8 color themes and 5 workflow modes. All operations are
+  self-contained — no external skill dependencies.
+version: 2.2.0
 ---
 
 # Academic Matrix Web
@@ -94,26 +94,48 @@ Load matching fragment(s) from `static/fragments/`.
 Layer the loaded materials in order:
 
 1. **Design system** — set base color variables, font stacks, spacing tokens
-2. **Style overrides** — apply style fragment's CSS custom properties via `[data-style="..."]`
-3. **Layout rules** — build the page skeleton with CSS Grid
-4. **Animation spec** — add particle canvas, glow effects, transitions
-5. **Component fragment(s)** — implement matrix, card, and/or graph components
-6. **Output contract** — embed data JSON, validate structure
+2. **Layout rules** — build the page skeleton with sticky nav, sections
+3. **Component fragment(s)** — implement matrix, card, and/or graph components
+4. **Output contract** — generate modular files, validate structure
 
-**Choose output mode based on workflow:**
+**All workflows produce a structured project directory:**
 
-- `render-only` / `enhance-existing` → **Mode A**: single self-contained HTML file
-  - All CSS/JS inline, data embedded in `<script id="matrix-data">`
-  - Output: `matrix-dashboard.html`
+```
+{output_dir}/
+├── index.html                    # Entry point (~120 lines)
+├── css/
+│   ├── design-tokens.css         # CSS custom properties
+│   ├── base.css                  # Reset & typography
+│   ├── layout.css                # Page structure
+│   └── components.css            # All components
+├── js/
+│   ├── main.js                   # Entry (ES module)
+│   ├── state.js                  # Centralized state
+│   ├── data.js                   # Data loading
+│   ├── utils.js                  # Escaping, filtering, debounce
+│   ├── particles.js              # Canvas background
+│   ├── matrix-view.js            # Matrix rendering
+│   ├── card-view.js              # Card grid + pagination
+│   ├── graph-view.js             # D3 SVG graph + zoom/pan
+│   ├── detail-panel.js           # Slide-out panel
+│   ├── filters.js                # Tag filters
+│   └── interactions.js           # All event bindings
+├── data/
+│   └── matrix-data.json          # Papers, methods, datasets, matrices, graph
+├── references/                   # Downloaded PDFs
+├── pipeline-state.json
+├── serve.bat
+└── README.md
+```
 
-- `full-pipeline` / `document-analysis` / `search-only` → **Mode B**: structured project directory
-  - `index.html` + `css/style.css` + `js/*.js` + `data/matrix-data.json`
-  - Downloaded PDFs in `references/`
-  - Pipeline state in `pipeline-state.json`
-  - Output: `{output_dir}/` directory
-
-Both modes use the same HTML structure, CSS tokens, and JS logic. The only difference
-is whether assets are inline or in separate files.
+**Key architectural decisions:**
+- ES modules with explicit `import`/`export` — no global scope pollution
+- CSS split into 4 layers: tokens → base → layout → components
+- Data loaded via `fetch('data/matrix-data.json')`
+- Graph renders lazily (only when tab is activated) to avoid zero-size layout
+- D3 SVG (not Canvas) for graph — simpler, supports CSS styling, zoom via d3.zoom()
+- All user text escaped via `esc()` before `innerHTML`
+- State centralized in `state.js` shared object
 
 ### Step 6 — Self-Review
 
@@ -165,15 +187,23 @@ Only deliver the final file after review passes.
 
 ### Output Format (File Organization)
 
-| Format | Description | Workflows |
-|--------|-------------|-----------|
-| **Mode A** | Single self-contained HTML file | render-only, enhance-existing |
-| **Mode B** | Structured project directory (index.html + css/ + js/ + data/ + serve script) | full-pipeline, document-analysis, search-only |
+All workflows produce a **structured project directory** with separated CSS, JS, and data files.
+ES modules require HTTP serving — use the generated `serve.bat` to start a local server.
+
+```
+{output_dir}/
+├── index.html          # Skeleton (~120 lines)
+├── css/                # 4-layer CSS (tokens, base, layout, components)
+├── js/                 # 11 ES modules
+├── data/               # matrix-data.json
+├── references/         # Downloaded PDFs
+├── serve.bat           # python -m http.server 8080
+└── README.md
+```
 
 **Invalid combinations:**
 - `search-only` + `literature-graph` — no extraction data to build graph
 - `search-only` + `correlation-matrix` — no extraction data to build matrix
-- `render-only` without graph data + `literature-graph` — missing graph.nodes
 
 ### Agent Dependencies
 

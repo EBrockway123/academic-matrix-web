@@ -1,12 +1,12 @@
 name: academic-matrix-web
-version: 2.1.0
+version: 2.2.0
 description: >
   Full-stack academic workflow skill. Given a research topic, searches literature,
   downloads PDFs, reads and extracts data, generates structured summaries, builds
-  correlation matrices, and renders an interactive webpage with multiple style
-  themes, pagination, and a force-directed literature graph. Supports 8 color
-  themes, 3 output modes, and 5 workflow modes. All operations are self-contained —
-  no external skill dependencies.
+  correlation matrices, and renders an interactive webpage with modular CSS/JS
+  architecture, ES modules, D3 SVG graph with zoom/pan, pagination, and multiple
+  style themes. Supports 8 color themes and 5 workflow modes. All operations are
+  self-contained — no external skill dependencies.
 
 always_load:
   - static/core/design-system.md

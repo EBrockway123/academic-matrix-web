@@ -50,7 +50,7 @@ If the data doesn't include graph data, construct it:
 
 ### 7. Render HTML
 
-Generate single self-contained HTML file per the output contract.
+Generate structured project directory per the output contract (index.html + css/ + js/ + data/).
 
 ### 8. Self-Review
 
@@ -58,7 +58,7 @@ Invoke review-agent to validate output.
 
 ## Output
 
-- `output/ref-matrix/matrix-dashboard.html` — Interactive webpage
+- `output/ref-matrix/` — Structured project directory (index.html + css/ + js/ + data/)
 
 ## Backward Compatibility
 

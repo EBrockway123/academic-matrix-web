@@ -80,8 +80,8 @@ If style is `auto`, select based on domain:
 
 ### 9. Render Webpage
 
-Load design-system.md + style fragment + output mode fragments.
-Generate single self-contained HTML file with:
+Load design-system.md + layout-rules.md + output mode fragments.
+Generate structured project directory with:
 - Tab navigation (Matrix / Cards / Graph)
 - Pagination (12 cards/page)
 - Expandable summaries
@@ -110,8 +110,8 @@ python scripts/generate_citations.py --input {output_dir}/search-results.json --
 
 ## Output
 
-- `output/ref-matrix/matrix-dashboard.html` — Interactive webpage
-- `output/ref-matrix/references/` — Downloaded PDFs + metadata + extractions
+- `output/ref-matrix/` — Structured project (index.html + css/ + js/ + data/)
+- `output/ref-matrix/references/` — Downloaded PDFs
 - `output/ref-matrix/pipeline-state.json` — Full pipeline state
 - `output/ref-matrix/references/library.bib` — BibTeX citations
 - `output/ref-matrix/references/library.ris` — RIS citations
