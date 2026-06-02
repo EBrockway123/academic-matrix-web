@@ -1,0 +1,100 @@
+name: academic-matrix-web
+version: 2.1.0
+description: >
+  Full-stack academic workflow skill. Given a research topic, searches literature,
+  downloads PDFs, reads and extracts data, generates structured summaries, builds
+  correlation matrices, and renders an interactive webpage with multiple style
+  themes, pagination, and a force-directed literature graph. Supports 8 color
+  themes, 3 output modes, and 5 workflow modes. All operations are self-contained —
+  no external skill dependencies.
+
+always_load:
+  - static/core/design-system.md
+  - static/core/layout-rules.md
+  - static/core/animation-spec.md
+  - static/core/output-contract.md
+  - static/core/search-engine.md
+  - static/core/download-engine.md
+  - static/core/reader-engine.md
+  - static/core/citation-engine.md
+  - references/self-review-checklist.md
+
+axes:
+  workflow:
+    detect: >
+      Determine the workflow from the user's request using this priority:
+      1. render-only: ONLY if input is explicitly pre-computed JSON with "meta" and "papers" keys.
+      2. document-analysis: if input is a research document (.md, .pdf, .docx) OR long text (≥300 chars)
+         with research structure (section headers like ##/Introduction/Methods/Experiments, or
+         method names, dataset names, evaluation metrics).
+         This includes project manuals, technical reports, literature reviews, thesis proposals.
+      3. full-pipeline: if input is a short topic string (<300 chars, no section headers).
+      4. search-only: if user explicitly wants only search/download without rendering.
+      5. enhance-existing: if user has an existing library or pipeline-state.json.
+      AMBIGUOUS INPUT: if text is ≥300 chars but has no clear document structure (no section headers,
+         no method/dataset names), ask the user to clarify: "这是一个研究主题还是一个研究文档？
+         请提供更明确的输入（短主题字符串或完整文档）。"
+      CRITICAL: Never default to render-only for non-JSON input.
+    values:
+      document-analysis: static/workflows/document-analysis.md
+      full-pipeline: static/workflows/full-pipeline.md
+      search-only: static/workflows/search-only.md
+      render-only: static/workflows/render-only.md
+      enhance-existing: static/workflows/enhance-existing.md
+    default: document-analysis
+    multi: false
+
+  style:
+    detect: >
+      Determine the visual style from the user's request or let the agent
+      auto-select based on the research domain.
+      sweet-dark: charcoal black + sweet pink (dark background).
+      neon-purple: lemon yellow + imperial purple (dark background).
+      lime-pink: guava pink + lime green (dark background).
+      neon-blue: neon blue + electric purple (dark background).
+      deep-sea: deep sea blue + soft cream white (dark background).
+      tea-red: camellia red + soft white (light background).
+      clear-blue: clear water blue + deep blue (dark background).
+      sakura-green: sakura pink + ink green (dark background).
+      auto: agent selects based on research domain.
+    values:
+      sweet-dark: static/fragments/styles/sweet-dark.md
+      neon-purple: static/fragments/styles/neon-purple.md
+      lime-pink: static/fragments/styles/lime-pink.md
+      neon-blue: static/fragments/styles/neon-blue.md
+      deep-sea: static/fragments/styles/deep-sea.md
+      tea-red: static/fragments/styles/tea-red.md
+      clear-blue: static/fragments/styles/clear-blue.md
+      sakura-green: static/fragments/styles/sakura-green.md
+    default: auto
+    multi: false
+
+  output_mode:
+    detect: >
+      Determine which visual components should appear on the page.
+      correlation-matrix: N-by-N heatmap grids for paper×method and paper×dataset.
+      blog-card-list: paper card grid with sort, filter, search, pagination, summaries.
+      literature-graph: force-directed graph showing paper relationships and topic clusters.
+    values:
+      correlation-matrix: static/fragments/matrix/correlation-matrix.md
+      blog-card-list: static/fragments/blog/card-layout.md
+      literature-graph: static/fragments/graph/literature-graph.md
+    default:
+      - correlation-matrix
+      - blog-card-list
+    multi: true
+
+references:
+  on_demand:
+    - condition: "user asks about interaction patterns or keyboard navigation"
+      path: references/interaction-patterns.md
+    - condition: "user asks about accessibility or WCAG compliance"
+      path: references/accessibility.md
+    - condition: "user asks for example output or data format examples"
+      path: references/example-output.md
+    - condition: "user asks about graph layout algorithm details"
+      path: references/graph-algorithms.md
+    - condition: "user asks about summarization prompt templates"
+      path: references/summarization-prompts.md
+    - condition: "user asks how to create a new style variant"
+      path: references/style-guide.md
